@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City Analytics Dashboard</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <style>
+        /* ========================================
+           CSS VARIABLES & ROOT STYLES
+        ======================================== */
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f2e;
+            --bg-card-hover: #242b3d;
+            --border-color: #2d3748;
+            --border-glow: #00d4ff;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-cyan: #00d4ff;
+            --accent-purple: #712ca9;
+            --accent-pink: #ec4899;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --gradient-cyber: linear-gradient(135deg, #00d4ff 0%, #480d7f 50%, #ec4899 100%);
+            --gradient-card: linear-gradient(145deg, #1a1f2e 0%, #111827 100%);
+            --shadow-glow: 0 0 20px rgba(0, 212, 255, 0.3);
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --transition-fast: 0.2s ease;
+            --transition-normal: 0.3s ease;
+            --transition-slow: 0.5s ease;
+        }
+
+        /* ========================================
+           RESET & BASE STYLES
+        ======================================== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Scanline overlay effect */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.03) 0px,
+                rgba(0, 0, 0, 0.03) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            z-index: 9999;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-cyan);
+        }
+
+        /* ========================================
+           LAYOUT STRUCTURE
+        ======================================== */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: 60px 1fr 40px;
+            min-height: 100vh;
+            gap: 0;
+        }
+
+        /* ========================================
+           TOPBAR
+        ======================================== */
+        .topbar {
+            grid-column: 1 / -1;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: var(--gradient-cyber);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(0, 212, 255, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(0, 212, 255, 0.8); }
+        }
+
+        .logo-text {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: var(--gradient-cyber);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid var(--accent-green);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--accent-green);
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .theme-toggle {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        /* ========================================
+           SIDEBAR
+        ======================================== */
+        .sidebar {
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .sidebar-section {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+        }
+
+        .sidebar-section-title {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-section-title::before {
+            content: '';
+            width: 3px;
+            height: 14px;
+            background: var(--accent-cyan);
+            border-radius: 2px;
+        }
+
+        /* Data Source Section */
+        .data-source-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .data-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .data-input-group label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .url-input-wrapper {
+            display: flex;
+            gap: 6px;
+        }
+
+        .url-input {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.8rem;
+            transition: var(--transition-fast);
+        }
+
+        .url-input:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2);
+        }
+
+        .btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8rem;
+            transition: var(--transition-fast);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border: none;
+            color: white;
+            font-weight: 500;
+        }
+
+        .btn-primary:hover {
+            box-shadow: var(--shadow-glow);
+            transform: translateY(-1px);
+        }
+
+        .file-upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition-fast);
+            position: relative;
+        }
+
+        .file-upload-area:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 212, 255, 0.05);
+        }
+
+        .file-upload-area.dragover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        .file-upload-area input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .file-upload-icon {
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+
+        .file-upload-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .file-upload-hint {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Filters */
+        .filter-group {
+            margin-bottom: 14px;
+        }
+
+        .filter-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .filter-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .select-wrapper {
+            position: relative;
+        }
+
+        .filter-select {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 30px 8px 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.8rem;
+            cursor: pointer;
+            appearance: none;
+            transition: var(--transition-fast);
+        }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        .select-wrapper::after {
+            content: '▼';
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        /* Year Range Slider */
+        .range-slider-container {
+            padding: 10px 0;
+        }
+
+        .range-values {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--accent-cyan);
+            margin-bottom: 8px;
+        }
+
+        .range-slider {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--accent-cyan);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+            transition: var(--transition-fast);
+        }
+
+        .range-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Metric View Pills */
+        .metric-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .metric-pill {
+            padding: 6px 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .metric-pill:hover {
+            border-color: var(--accent-purple);
+            color: var(--accent-purple);
+        }
+
+        .metric-pill.active {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border-color: transparent;
+            color: white;
+        }
+
+        /* City Tags */
+        .city-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .city-tag {
+            padding: 4px 10px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .city-tag:hover {
+            border-color: var(--accent-pink);
+        }
+
+        .city-tag.active {
+            background: rgba(236, 72, 153, 0.2);
+            border-color: var(--accent-pink);
+            color: var(--accent-pink);
+        }
+
+        /* Export Buttons */
+        .export-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-export {
+            padding: 10px;
+            font-size: 0.75rem;
+        }
+
+        /* ========================================
+           MAIN CONTENT
+        ======================================== */
+        .main-content {
+            padding: 24px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+        }
+
+        /* Loading State */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 14, 23, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: var(--transition-normal);
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-cyan);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 16px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60vh;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state-title {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.5rem;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+
+        .empty-state-text {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            max-width: 400px;
+        }
+
+        /* Dashboard Content */
+        .dashboard-content {
+            display: none;
+        }
+
+        .dashboard-content.active {
+            display: block;
+        }
+
+        /* KPI Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition-normal);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--gradient-cyber);
+            opacity: 0;
+            transition: var(--transition-fast);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-glow);
+            border-color: var(--accent-cyan);
+        }
+
+        .kpi-card:hover::before {
+            opacity: 1;
+        }
+
+        .kpi-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            margin-bottom: 12px;
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .kpi-value {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+
+        .kpi-change {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.75rem;
+            margin-top: 8px;
+        }
+
+        .kpi-change.positive {
+            color: var(--accent-green);
+        }
+
+        .kpi-change.negative {
+            color: var(--accent-red);
+        }
+
+        .kpi-change.neutral {
+            color: var(--text-muted);
+        }
+
+        /* Charts Grid */
+        .charts-section {
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: var(--gradient-cyber);
+            border-radius: 2px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .charts-grid-3 {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .chart-panel {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            transition: var(--transition-normal);
+        }
+
+        .chart-panel:hover {
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .chart-panel.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .chart-title {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .chart-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .chart-action-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: var(--transition-fast);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chart-action-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        .chart-container.small {
+            height: 220px;
+        }
+
+        /* Data Table */
+        .table-section {
+            margin-bottom: 24px;
+        }
+
+        .table-container {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-title {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .table-search {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.8rem;
+            width: 200px;
+        }
+
+        .table-search:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .data-table th {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .data-table th:hover {
+            color: var(--accent-cyan);
+        }
+
+        .data-table th.sorted-asc::after {
+            content: ' ▲';
+            color: var(--accent-cyan);
+        }
+
+        .data-table th.sorted-desc::after {
+            content: ' ▼';
+            color: var(--accent-cyan);
+        }
+
+        .data-table tbody tr {
+            transition: var(--transition-fast);
+        }
+
+        .data-table tbody tr:hover {
+            background: rgba(0, 212, 255, 0.05);
+        }
+
+        .data-table td {
+            color: var(--text-primary);
+        }
+
+        /* Conditional formatting classes */
+        .status-good {
+            color: var(--accent-green) !important;
+        }
+
+        .status-ok {
+            color: var(--accent-yellow) !important;
+        }
+
+        .status-bad {
+            color: var(--accent-red) !important;
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+
+        .status-badge.active {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .status-badge.pending {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--accent-yellow);
+        }
+
+        .status-badge.inactive {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+
+        /* ========================================
+           STATUS BAR
+        ======================================== */
+        .status-bar {
+            grid-column: 1 / -1;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .status-info {
+            display: flex;
+            gap: 24px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent-green);
+            border-radius: 50%;
+        }
+
+        /* ========================================
+           TOAST NOTIFICATIONS
+        ======================================== */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            right: 24px;
+            z-index: 1001;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow-card);
+            animation: slideIn 0.3s ease;
+            min-width: 280px;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .toast.success {
+            border-color: var(--accent-green);
+        }
+
+        .toast.error {
+            border-color: var(--accent-red);
+        }
+
+        .toast.info {
+            border-color: var(--accent-cyan);
+        }
+
+        .toast-icon {
+            font-size: 1.1rem;
+        }
+
+        .toast-message {
+            flex: 1;
+            font-size: 0.85rem;
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        /* ========================================
+           RESPONSIVE DESIGN
+        ======================================== */
+        @media (max-width: 1200px) {
+            .charts-grid-3 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 992px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                display: none;
+                position: fixed;
+                left: 0;
+                top: 60px;
+                bottom: 40px;
+                width: 280px;
+                z-index: 99;
+            }
+
+            .sidebar.mobile-open {
+                display: flex;
+            }
+
+            .mobile-menu-btn {
+                display: flex !important;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .topbar {
+                padding: 0 16px;
+            }
+
+            .main-content {
+                padding: 16px;
+            }
+
+            .logo-text {
+                display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .export-buttons {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* ========================================
+           UTILITY CLASSES
+        ======================================== */
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="logo-section">
+                <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+                <div class="logo-icon">🌐</div>
+                <span class="logo-text">Smart City Analytics</span>
+            </div>
+            <div class="live-indicator">
+                <span class="live-dot"></span>
+                <span>LIVE DATA</span>
+            </div>
+            <div class="topbar-actions">
+                <button class="theme-toggle" onclick="toggleFullscreen()">⛶ Fullscreen</button>
+            </div>
+        </header>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <!-- Data Source Section -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-section-title">Data Source</h3>
+                <div class="data-source-options">
+                    <div class="data-input-group">
+                        <label>Load from URL</label>
+                        <div class="url-input-wrapper">
+                            <input type="text" class="url-input" id="dataUrl" placeholder="Enter JSON/CSV URL...">
+                            <button class="btn" onclick="loadFromUrl()">Load</button>
+                        </div>
+                    </div>
+                    <div class="data-input-group">
+                        <label>Or upload file</label>
+                        <div class="file-upload-area" id="dropZone">
+                            <input type="file" id="fileInput" accept=".json,.csv" onchange="handleFileUpload(event)">
+                            <div class="file-upload-icon">📁</div>
+                            <div class="file-upload-text">Drop JSON/CSV file here</div>
+                            <div class="file-upload-hint">or click to browse</div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="loadDemoData()" style="width: 100%;">
+                        🎯 Load Demo Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filters Section -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-section-title">Filters</h3>
+                
+                <div class="filter-group">
+                    <label class="filter-label">City</label>
+                    <div class="select-wrapper">
+                        <select class="filter-select" id="cityFilter" onchange="applyFilters()">
+                            <option value="all">All Cities</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <label class="filter-label">Year Range</label>
+                    <div class="range-slider-container">
+                        <div class="range-values">
+                            <span id="yearMinDisplay">2020</span>
+                            <span id="yearMaxDisplay">2024</span>
+                        </div>
+                        <input type="range" class="range-slider" id="yearSlider" min="2020" max="2024" value="2024" onchange="applyFilters()">
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <label class="filter-label">Sort By</label>
+                    <div class="select-wrapper">
+                        <select class="filter-select" id="sortFilter" onchange="applyFilters()">
+                            <option value="City_Name">City Name</option>
+                            <option value="Year">Year</option>
+                            <option value="IoT_Devices">IoT Devices</option>
+                            <option value="AI_Usage_Score">AI Usage</option>
+                            <option value="Crime_Rate">Crime Rate</option>
+                            <option value="AQI">Air Quality</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metric View Section -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-section-title">Metric View</h3>
+                <div class="metric-pills">
+                    <button class="metric-pill active" data-view="all" onclick="setMetricView('all')">All</button>
+                    <button class="metric-pill" data-view="tech" onclick="setMetricView('tech')">Tech</button>
+                    <button class="metric-pill" data-view="safety" onclick="setMetricView('safety')">Safety</button>
+                    <button class="metric-pill" data-view="environment" onclick="setMetricView('environment')">Environment</button>
+                </div>
+            </div>
+
+            <!-- City Tags Section -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-section-title">City Tags</h3>
+                <div class="city-tags" id="cityTags">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-section-title">Export Data</h3>
+                <div class="export-buttons">
+                    <button class="btn btn-export" onclick="exportCSV()">📊 CSV</button>
+                    <button class="btn btn-export" onclick="exportJSON()">📋 JSON</button>
+                    <button class="btn btn-export" onclick="exportChartImage('mainLineChart')">📸 Chart</button>
+                    <button class="btn btn-export" onclick="printDashboard()">🖨️ Print</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState">
+                <div class="empty-state-icon">📊</div>
+                <h2 class="empty-state-title">No Data Loaded</h2>
+                <p class="empty-state-text">
+                    Load a JSON or CSV dataset to visualize your smart city analytics. 
+                    Use the sidebar to upload a file, enter a URL, or load demo data.
+                </p>
+                <button class="btn btn-primary" onclick="loadDemoData()" style="margin-top: 20px;">
+                    🎯 Load Demo Data
+                </button>
+            </div>
+
+            <!-- Dashboard Content -->
+            <div class="dashboard-content" id="dashboardContent">
+                <!-- KPI Cards -->
+                <div class="kpi-grid" id="kpiGrid">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Charts Section -->
+                <div class="charts-section">
+                    <h2 class="section-title">Analytics Overview</h2>
+                    
+                    <div class="charts-grid">
+                        <!-- Line Chart - IoT & AI Trends -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">Technology Adoption Trends</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('mainLineChart')" title="Download">📥</button>
+                                    <button class="chart-action-btn" onclick="toggleChartType('mainLineChart')" title="Toggle Type">🔄</button>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="mainLineChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Bar Chart - City Comparison -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">City Performance Comparison</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('barChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="barChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid charts-grid-3">
+                        <!-- Radar Chart - Multi-metric -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">City Profile Radar</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('radarChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container small">
+                                <canvas id="radarChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Scatter Chart - Correlation -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">Tech vs Safety Correlation</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('scatterChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container small">
+                                <canvas id="scatterChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Bubble Chart - Multi-dimensional -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">Environment Analysis</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('bubbleChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container small">
+                                <canvas id="bubbleChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid">
+                        <!-- Doughnut Chart - Policy Status -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">Smart Policy Status</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('doughnutChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="doughnutChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Area Chart - Environment Trends -->
+                        <div class="chart-panel">
+                            <div class="chart-header">
+                                <h3 class="chart-title">Environmental Metrics</h3>
+                                <div class="chart-actions">
+                                    <button class="chart-action-btn" onclick="exportChartImage('areaChart')" title="Download">📥</button>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="areaChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Table Section -->
+                <div class="table-section">
+                    <h2 class="section-title">Detailed Data View</h2>
+                    <div class="table-container">
+                        <div class="table-header">
+                            <h3 class="table-title">City Metrics Table</h3>
+                            <input type="text" class="table-search" id="tableSearch" placeholder="Search cities..." oninput="filterTable()">
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="data-table" id="dataTable">
+                                <thead>
+                                    <tr id="tableHead">
+                                        <!-- Populated dynamically -->
+                                    </tr>
+                                </thead>
+                                <tbody id="tableBody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- STATUS BAR -->
+        <footer class="status-bar">
+            <div class="status-info">
+                <div class="status-item">
+                    <span class="status-dot"></span>
+                    <span>Records: <strong id="recordCount">0</strong></span>
+                </div>
+                <div class="status-item">
+                    <span>Cities: <strong id="cityCount">0</strong></span>
+                </div>
+                <div class="status-item">
+                    <span>Years: <strong id="yearRange">-</strong></span>
+                </div>
+            </div>
+            <div class="status-info">
+                <span>Last updated: <strong id="lastUpdated">-</strong></span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loader"></div>
+        <div class="loading-text">Loading data...</div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // ========================================
+        // GLOBAL STATE
+        // ========================================
+        let rawData = [];
+        let filteredData = [];
+        let charts = {};
+        let currentMetricView = 'all';
+        let activeCities = new Set();
+        let sortColumn = 'City_Name';
+        let sortDirection = 'asc';
+
+        // Numeric fields for data cleaning
+        const numericFields = [
+            'Year', 'IoT_Devices', 'AI_Usage_Score', 'Crime_Rate', 'AQI',
+            'Green_Cover_%', 'Emergency_Response_Time', 'Public_Safety_Satisfaction_Score'
+        ];
+
+        // ========================================
+        // DATA CLEANING FUNCTION
+        // ========================================
+        function cleanData(data, numFields = numericFields) {
+            return data.map(row => {
+                const cleanedRow = {};
+                for (const key in row) {
+                    let value = row[key];
+                    
+                    if (numFields.includes(key)) {
+                        // Clean numeric fields
+                        if (value === null || value === undefined || value === '' || isNaN(value)) {
+                            cleanedRow[key] = 0;
+                        } else {
+                            cleanedRow[key] = parseFloat(value) || 0;
+                        }
+                    } else {
+                        // Clean text fields
+                        if (value === null || value === undefined) {
+                            cleanedRow[key] = '';
+                        } else {
+                            cleanedRow[key] = String(value).trim();
+                        }
+                    }
+                }
+                return cleanedRow;
+            });
+        }
+
+        // ========================================
+        // DEMO DATA
+        // ========================================
+        const demoData = [
+            { City_Name: "Tokyo", Year: 2020, IoT_Devices: 125000, AI_Usage_Score: 78, Crime_Rate: 22, AQI: 65, "Green_Cover_%": 28, Emergency_Response_Time: 5.2, Public_Safety_Satisfaction_Score: 82, Smart_Policy_Status: "Active" },
+            { City_Name: "Tokyo", Year: 2021, IoT_Devices: 148000, AI_Usage_Score: 82, Crime_Rate: 20, AQI: 58, "Green_Cover_%": 29, Emergency_Response_Time: 4.8, Public_Safety_Satisfaction_Score: 85, Smart_Policy_Status: "Active" },
+            { City_Name: "Tokyo", Year: 2022, IoT_Devices: 175000, AI_Usage_Score: 86, Crime_Rate: 18, AQI: 52, "Green_Cover_%": 31, Emergency_Response_Time: 4.5, Public_Safety_Satisfaction_Score: 87, Smart_Policy_Status: "Active" },
+            { City_Name: "Tokyo", Year: 2023, IoT_Devices: 198000, AI_Usage_Score: 89, Crime_Rate: 16, AQI: 48, "Green_Cover_%": 32, Emergency_Response_Time: 4.2, Public_Safety_Satisfaction_Score: 89, Smart_Policy_Status: "Active" },
+            { City_Name: "Tokyo", Year: 2024, IoT_Devices: 225000, AI_Usage_Score: 92, Crime_Rate: 14, AQI: 45, "Green_Cover_%": 34, Emergency_Response_Time: 3.9, Public_Safety_Satisfaction_Score: 91, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "Singapore", Year: 2020, IoT_Devices: 95000, AI_Usage_Score: 85, Crime_Rate: 15, AQI: 42, "Green_Cover_%": 35, Emergency_Response_Time: 4.0, Public_Safety_Satisfaction_Score: 88, Smart_Policy_Status: "Active" },
+            { City_Name: "Singapore", Year: 2021, IoT_Devices: 112000, AI_Usage_Score: 88, Crime_Rate: 13, AQI: 38, "Green_Cover_%": 37, Emergency_Response_Time: 3.8, Public_Safety_Satisfaction_Score: 90, Smart_Policy_Status: "Active" },
+            { City_Name: "Singapore", Year: 2022, IoT_Devices: 135000, AI_Usage_Score: 91, Crime_Rate: 12, AQI: 35, "Green_Cover_%": 39, Emergency_Response_Time: 3.5, Public_Safety_Satisfaction_Score: 92, Smart_Policy_Status: "Active" },
+            { City_Name: "Singapore", Year: 2023, IoT_Devices: 158000, AI_Usage_Score: 93, Crime_Rate: 10, AQI: 32, "Green_Cover_%": 41, Emergency_Response_Time: 3.2, Public_Safety_Satisfaction_Score: 94, Smart_Policy_Status: "Active" },
+            { City_Name: "Singapore", Year: 2024, IoT_Devices: 182000, AI_Usage_Score: 95, Crime_Rate: 9, AQI: 30, "Green_Cover_%": 43, Emergency_Response_Time: 3.0, Public_Safety_Satisfaction_Score: 95, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "New York", Year: 2020, IoT_Devices: 180000, AI_Usage_Score: 72, Crime_Rate: 45, AQI: 78, "Green_Cover_%": 18, Emergency_Response_Time: 7.5, Public_Safety_Satisfaction_Score: 68, Smart_Policy_Status: "Pending" },
+            { City_Name: "New York", Year: 2021, IoT_Devices: 205000, AI_Usage_Score: 75, Crime_Rate: 42, AQI: 72, "Green_Cover_%": 19, Emergency_Response_Time: 7.0, Public_Safety_Satisfaction_Score: 71, Smart_Policy_Status: "Pending" },
+            { City_Name: "New York", Year: 2022, IoT_Devices: 235000, AI_Usage_Score: 79, Crime_Rate: 38, AQI: 68, "Green_Cover_%": 20, Emergency_Response_Time: 6.5, Public_Safety_Satisfaction_Score: 74, Smart_Policy_Status: "Active" },
+            { City_Name: "New York", Year: 2023, IoT_Devices: 268000, AI_Usage_Score: 83, Crime_Rate: 35, AQI: 62, "Green_Cover_%": 22, Emergency_Response_Time: 6.0, Public_Safety_Satisfaction_Score: 77, Smart_Policy_Status: "Active" },
+            { City_Name: "New York", Year: 2024, IoT_Devices: 298000, AI_Usage_Score: 86, Crime_Rate: 32, AQI: 58, "Green_Cover_%": 24, Emergency_Response_Time: 5.5, Public_Safety_Satisfaction_Score: 80, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "London", Year: 2020, IoT_Devices: 145000, AI_Usage_Score: 74, Crime_Rate: 38, AQI: 55, "Green_Cover_%": 22, Emergency_Response_Time: 6.8, Public_Safety_Satisfaction_Score: 72, Smart_Policy_Status: "Active" },
+            { City_Name: "London", Year: 2021, IoT_Devices: 168000, AI_Usage_Score: 77, Crime_Rate: 35, AQI: 50, "Green_Cover_%": 24, Emergency_Response_Time: 6.2, Public_Safety_Satisfaction_Score: 75, Smart_Policy_Status: "Active" },
+            { City_Name: "London", Year: 2022, IoT_Devices: 192000, AI_Usage_Score: 81, Crime_Rate: 32, AQI: 46, "Green_Cover_%": 26, Emergency_Response_Time: 5.8, Public_Safety_Satisfaction_Score: 78, Smart_Policy_Status: "Active" },
+            { City_Name: "London", Year: 2023, IoT_Devices: 218000, AI_Usage_Score: 84, Crime_Rate: 29, AQI: 42, "Green_Cover_%": 28, Emergency_Response_Time: 5.4, Public_Safety_Satisfaction_Score: 81, Smart_Policy_Status: "Active" },
+            { City_Name: "London", Year: 2024, IoT_Devices: 245000, AI_Usage_Score: 87, Crime_Rate: 26, AQI: 38, "Green_Cover_%": 30, Emergency_Response_Time: 5.0, Public_Safety_Satisfaction_Score: 84, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "Dubai", Year: 2020, IoT_Devices: 88000, AI_Usage_Score: 80, Crime_Rate: 12, AQI: 85, "Green_Cover_%": 8, Emergency_Response_Time: 4.5, Public_Safety_Satisfaction_Score: 86, Smart_Policy_Status: "Active" },
+            { City_Name: "Dubai", Year: 2021, IoT_Devices: 108000, AI_Usage_Score: 84, Crime_Rate: 10, AQI: 78, "Green_Cover_%": 10, Emergency_Response_Time: 4.2, Public_Safety_Satisfaction_Score: 88, Smart_Policy_Status: "Active" },
+            { City_Name: "Dubai", Year: 2022, IoT_Devices: 132000, AI_Usage_Score: 87, Crime_Rate: 9, AQI: 72, "Green_Cover_%": 12, Emergency_Response_Time: 3.8, Public_Safety_Satisfaction_Score: 90, Smart_Policy_Status: "Active" },
+            { City_Name: "Dubai", Year: 2023, IoT_Devices: 158000, AI_Usage_Score: 90, Crime_Rate: 8, AQI: 68, "Green_Cover_%": 14, Emergency_Response_Time: 3.5, Public_Safety_Satisfaction_Score: 92, Smart_Policy_Status: "Active" },
+            { City_Name: "Dubai", Year: 2024, IoT_Devices: 185000, AI_Usage_Score: 93, Crime_Rate: 7, AQI: 62, "Green_Cover_%": 16, Emergency_Response_Time: 3.2, Public_Safety_Satisfaction_Score: 94, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "Seoul", Year: 2020, IoT_Devices: 135000, AI_Usage_Score: 82, Crime_Rate: 18, AQI: 58, "Green_Cover_%": 25, Emergency_Response_Time: 4.8, Public_Safety_Satisfaction_Score: 80, Smart_Policy_Status: "Active" },
+            { City_Name: "Seoul", Year: 2021, IoT_Devices: 162000, AI_Usage_Score: 85, Crime_Rate: 16, AQI: 52, "Green_Cover_%": 27, Emergency_Response_Time: 4.4, Public_Safety_Satisfaction_Score: 83, Smart_Policy_Status: "Active" },
+            { City_Name: "Seoul", Year: 2022, IoT_Devices: 192000, AI_Usage_Score: 88, Crime_Rate: 14, AQI: 48, "Green_Cover_%": 29, Emergency_Response_Time: 4.0, Public_Safety_Satisfaction_Score: 86, Smart_Policy_Status: "Active" },
+            { City_Name: "Seoul", Year: 2023, IoT_Devices: 225000, AI_Usage_Score: 91, Crime_Rate: 12, AQI: 44, "Green_Cover_%": 31, Emergency_Response_Time: 3.7, Public_Safety_Satisfaction_Score: 88, Smart_Policy_Status: "Active" },
+            { City_Name: "Seoul", Year: 2024, IoT_Devices: 258000, AI_Usage_Score: 94, Crime_Rate: 11, AQI: 40, "Green_Cover_%": 33, Emergency_Response_Time: 3.4, Public_Safety_Satisfaction_Score: 90, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "Mumbai", Year: 2020, IoT_Devices: 65000, AI_Usage_Score: 58, Crime_Rate: 52, AQI: 145, "Green_Cover_%": 12, Emergency_Response_Time: 12.0, Public_Safety_Satisfaction_Score: 55, Smart_Policy_Status: "Pending" },
+            { City_Name: "Mumbai", Year: 2021, IoT_Devices: 82000, AI_Usage_Score: 62, Crime_Rate: 48, AQI: 135, "Green_Cover_%": 13, Emergency_Response_Time: 11.0, Public_Safety_Satisfaction_Score: 58, Smart_Policy_Status: "Pending" },
+            { City_Name: "Mumbai", Year: 2022, IoT_Devices: 102000, AI_Usage_Score: 67, Crime_Rate: 44, AQI: 125, "Green_Cover_%": 15, Emergency_Response_Time: 10.0, Public_Safety_Satisfaction_Score: 62, Smart_Policy_Status: "Active" },
+            { City_Name: "Mumbai", Year: 2023, IoT_Devices: 125000, AI_Usage_Score: 72, Crime_Rate: 40, AQI: 115, "Green_Cover_%": 17, Emergency_Response_Time: 9.0, Public_Safety_Satisfaction_Score: 66, Smart_Policy_Status: "Active" },
+            { City_Name: "Mumbai", Year: 2024, IoT_Devices: 152000, AI_Usage_Score: 76, Crime_Rate: 36, AQI: 105, "Green_Cover_%": 19, Emergency_Response_Time: 8.0, Public_Safety_Satisfaction_Score: 70, Smart_Policy_Status: "Active" },
+            
+            { City_Name: "Sydney", Year: 2020, IoT_Devices: 78000, AI_Usage_Score: 70, Crime_Rate: 28, AQI: 35, "Green_Cover_%": 32, Emergency_Response_Time: 6.5, Public_Safety_Satisfaction_Score: 78, Smart_Policy_Status: "Active" },
+            { City_Name: "Sydney", Year: 2021, IoT_Devices: 92000, AI_Usage_Score: 73, Crime_Rate: 26, AQI: 32, "Green_Cover_%": 34, Emergency_Response_Time: 6.0, Public_Safety_Satisfaction_Score: 80, Smart_Policy_Status: "Active" },
+            { City_Name: "Sydney", Year: 2022, IoT_Devices: 108000, AI_Usage_Score: 77, Crime_Rate: 24, AQI: 30, "Green_Cover_%": 36, Emergency_Response_Time: 5.5, Public_Safety_Satisfaction_Score: 82, Smart_Policy_Status: "Active" },
+            { City_Name: "Sydney", Year: 2023, IoT_Devices: 125000, AI_Usage_Score: 80, Crime_Rate: 22, AQI: 28, "Green_Cover_%": 38, Emergency_Response_Time: 5.0, Public_Safety_Satisfaction_Score: 85, Smart_Policy_Status: "Active" },
+            { City_Name: "Sydney", Year: 2024, IoT_Devices: 145000, AI_Usage_Score: 83, Crime_Rate: 20, AQI: 26, "Green_Cover_%": 40, Emergency_Response_Time: 4.5, Public_Safety_Satisfaction_Score: 87, Smart_Policy_Status: "Active" }
+        ];
+
+        // ========================================
+        // INITIALIZATION
+        // ========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initDragDrop();
+            // Show empty state initially
+        });
+
+        function initDragDrop() {
+            const dropZone = document.getElementById('dropZone');
+            
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'));
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'));
+            });
+
+            dropZone.addEventListener('drop', handleDrop);
+        }
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e) {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        // ========================================
+        // DATA LOADING FUNCTIONS
+        // ========================================
+        function loadDemoData() {
+            showLoading();
+            setTimeout(() => {
+                rawData = cleanData(demoData);
+                initializeDashboard();
+                hideLoading();
+                showToast('Demo data loaded successfully!', 'success');
+            }, 800);
+        }
+
+        async function loadFromUrl() {
+            const url = document.getElementById('dataUrl').value.trim();
+            if (!url) {
+                showToast('Please enter a valid URL', 'error');
+                return;
+            }
+
+            showLoading();
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Failed to fetch data');
+                
+                const text = await response.text();
+                let data;
+                
+                if (url.endsWith('.csv') || text.includes(',')) {
+                    data = parseCSV(text);
+                } else {
+                    data = JSON.parse(text);
+                }
+                
+                rawData = cleanData(Array.isArray(data) ? data : [data]);
+                initializeDashboard();
+                showToast('Data loaded from URL!', 'success');
+            } catch (error) {
+                showToast('Error loading data: ' + error.message, 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processFile(file);
+            }
+        }
+
+        function processFile(file) {
+            showLoading();
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                try {
+                    const text = e.target.result;
+                    let data;
+                    
+                    if (file.name.endsWith('.csv')) {
+                        data = parseCSV(text);
+                    } else {
+                        data = JSON.parse(text);
+                    }
+                    
+                    rawData = cleanData(Array.isArray(data) ? data : [data]);
+                    initializeDashboard();
+                    showToast(`Loaded ${rawData.length} records from ${file.name}`, 'success');
+                } catch (error) {
+                    showToast('Error parsing file: ' + error.message, 'error');
+                } finally {
+                    hideLoading();
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+            
+            return lines.slice(1).map(line => {
+                const values = line.split(',').map(v => v.trim().replace(/"/g, ''));
+                const obj = {};
+                headers.forEach((header, index) => {
+                    obj[header] = values[index];
+                });
+                return obj;
+            });
+        }
+
+        // ========================================
+        // DASHBOARD INITIALIZATION
+        // ========================================
+        function initializeDashboard() {
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('dashboardContent').classList.add('active');
+            
+            // Initialize filters
+            initializeFilters();
+            
+            // Apply initial filters
+            applyFilters();
+            
+            // Update status bar
+            updateStatusBar();
+        }
+
+        function initializeFilters() {
+            // Populate city filter
+            const cities = [...new Set(rawData.map(d => d.City_Name))].sort();
+            const cityFilter = document.getElementById('cityFilter');
+            cityFilter.innerHTML = '<option value="all">All Cities</option>';
+            cities.forEach(city => {
+                cityFilter.innerHTML += `<option value="${city}">${city}</option>`;
+            });
+
+            // Update year slider
+            const years = rawData.map(d => d.Year);
+            const minYear = Math.min(...years);
+            const maxYear = Math.max(...years);
+            const yearSlider = document.getElementById('yearSlider');
+            yearSlider.min = minYear;
+            yearSlider.max = maxYear;
+            yearSlider.value = maxYear;
+            document.getElementById('yearMinDisplay').textContent = minYear;
+            document.getElementById('yearMaxDisplay').textContent = maxYear;
+
+            // Populate city tags
+            const cityTags = document.getElementById('cityTags');
+            cityTags.innerHTML = '';
+            activeCities = new Set(cities);
+            cities.forEach(city => {
+                const tag = document.createElement('span');
+                tag.className = 'city-tag active';
+                tag.textContent = city;
+                tag.onclick = () => toggleCityTag(tag, city);
+                cityTags.appendChild(tag);
+            });
+
+            // Update sort options based on available numeric fields
+            const sortFilter = document.getElementById('sortFilter');
+            sortFilter.innerHTML = '<option value="City_Name">City Name</option>';
+            const availableNumericFields = numericFields.filter(field => 
+                rawData.some(row => row.hasOwnProperty(field))
+            );
+            availableNumericFields.forEach(field => {
+                const label = field.replace(/_/g, ' ').replace('%', '');
+                sortFilter.innerHTML += `<option value="${field}">${label}</option>`;
+            });
+        }
+
+        function toggleCityTag(element, city) {
+            element.classList.toggle('active');
+            if (activeCities.has(city)) {
+                activeCities.delete(city);
+            } else {
+                activeCities.add(city);
+            }
+            applyFilters();
+        }
+
+        // ========================================
+        // FILTERING
+        // ========================================
+        function applyFilters() {
+            const cityFilter = document.getElementById('cityFilter').value;
+            const maxYear = parseInt(document.getElementById('yearSlider').value);
+            sortColumn = document.getElementById('sortFilter').value;
+
+            filteredData = rawData.filter(row => {
+                // City filter
+                if (cityFilter !== 'all' && row.City_Name !== cityFilter) return false;
+                
+                // Active city tags
+                if (!activeCities.has(row.City_Name)) return false;
+                
+                // Year filter
+                if (row.Year > maxYear) return false;
+                
+                return true;
+            });
+
+            // Sort data
+            filteredData.sort((a, b) => {
+                let valA = a[sortColumn];
+                let valB = b[sortColumn];
+                
+                if (typeof valA === 'string') {
+                    return sortDirection === 'asc' ? 
+                        valA.localeCompare(valB) : 
+                        valB.localeCompare(valA);
+                }
+                
+                return sortDirection === 'asc' ? valA - valB : valB - valA;
+            });
+
+            // Update all components
+            updateKPIs();
+            updateCharts();
+            updateTable();
+            updateStatusBar();
+        }
+
+        function setMetricView(view) {
+            currentMetricView = view;
+            
+            // Update pill states
+            document.querySelectorAll('.metric-pill').forEach(pill => {
+                pill.classList.toggle('active', pill.dataset.view === view);
+            });
+            
+            updateKPIs();
+            updateCharts();
+        }
+
+        // ========================================
+        // KPI UPDATES
+        // ========================================
+        function updateKPIs() {
+            const kpiGrid = document.getElementById('kpiGrid');
+            kpiGrid.innerHTML = '';
+
+            if (filteredData.length === 0) {
+                kpiGrid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 40px;">No data matches current filters</div>';
+                return;
+            }
+
+            const latestData = getLatestDataPerCity();
+            
+            const kpiConfigs = getKPIConfigs();
+            
+            kpiConfigs.forEach(kpi => {
+                if (shouldShowKPI(kpi.view)) {
+                    const card = createKPICard(kpi, latestData);
+                    kpiGrid.appendChild(card);
+                }
+            });
+        }
+
+        function getKPIConfigs() {
+            return [
+                { field: 'IoT_Devices', label: 'Total IoT Devices', icon: '📡', format: 'number', view: 'tech', colorVar: '--accent-cyan' },
+                { field: 'AI_Usage_Score', label: 'Avg AI Usage Score', icon: '🤖', format: 'decimal', view: 'tech', colorVar: '--accent-purple' },
+                { field: 'Crime_Rate', label: 'Avg Crime Rate', icon: '🚔', format: 'decimal', view: 'safety', colorVar: '--accent-red', inverse: true },
+                { field: 'Public_Safety_Satisfaction_Score', label: 'Safety Satisfaction', icon: '😊', format: 'decimal', view: 'safety', colorVar: '--accent-green' },
+                { field: 'Emergency_Response_Time', label: 'Avg Response Time', icon: '🚑', format: 'time', view: 'safety', colorVar: '--accent-yellow', inverse: true },
+                { field: 'AQI', label: 'Avg Air Quality Index', icon: '🌬️', format: 'decimal', view: 'environment', colorVar: '--accent-blue', inverse: true },
+                { field: 'Green_Cover_%', label: 'Avg Green Cover', icon: '🌳', format: 'percent', view: 'environment', colorVar: '--accent-green' },
+                { field: 'cities', label: 'Active Cities', icon: '🏙️', format: 'count', view: 'all', colorVar: '--accent-pink' }
+            ];
+        }
+
+        function shouldShowKPI(kpiView) {
+            if (currentMetricView === 'all') return true;
+            if (kpiView === 'all') return true;
+            return kpiView === currentMetricView;
+        }
+
+        function createKPICard(kpi, data) {
+            const card = document.createElement('div');
+            card.className = 'kpi-card fade-in';
+            
+            let value, formattedValue, change;
+            
+            if (kpi.field === 'cities') {
+                value = [...new Set(data.map(d => d.City_Name))].length;
+                formattedValue = value.toString();
+                change = null;
+            } else if (kpi.format === 'number') {
+                value = data.reduce((sum, d) => sum + (d[kpi.field] || 0), 0);
+                formattedValue = formatNumber(value);
+                change = calculateChange(kpi.field, 'sum');
+            } else {
+                value = data.reduce((sum, d) => sum + (d[kpi.field] || 0), 0) / data.length;
+                formattedValue = kpi.format === 'time' ? value.toFixed(1) + ' min' :
+                                 kpi.format === 'percent' ? value.toFixed(1) + '%' :
+                                 value.toFixed(1);
+                change = calculateChange(kpi.field, 'avg');
+            }
+            
+            const changeClass = change === null ? '' : 
+                               (kpi.inverse ? (change < 0 ? 'positive' : change > 0 ? 'negative' : 'neutral') :
+                                             (change > 0 ? 'positive' : change < 0 ? 'negative' : 'neutral'));
+            
+            const changeIcon = change === null ? '' : 
+                              (change > 0 ? '↑' : change < 0 ? '↓' : '→');
+            
+            card.innerHTML = `
+                <div class="kpi-icon" style="background: rgba(${kpi.colorVar === '--accent-cyan' ? '0, 212, 255' : 
+                                                               kpi.colorVar === '--accent-purple' ? '168, 85, 247' :
+                                                               kpi.colorVar === '--accent-pink' ? '236, 72, 153' :
+                                                               kpi.colorVar === '--accent-green' ? '16, 185, 129' :
+                                                               kpi.colorVar === '--accent-yellow' ? '245, 158, 11' :
+                                                               kpi.colorVar === '--accent-red' ? '239, 68, 68' :
+                                                               '59, 130, 246'}, 0.15);">
+                    ${kpi.icon}
+                </div>
+                <div class="kpi-label">${kpi.label}</div>
+                <div class="kpi-value">${formattedValue}</div>
+                ${change !== null ? `
+                <div class="kpi-change ${changeClass}">
+                    <span>${changeIcon}</span>
+                    <span>${Math.abs(change).toFixed(1)}% vs prev year</span>
+                </div>
+                ` : ''}
+            `;
+            
+            return card;
+        }
+
+        function getLatestDataPerCity() {
+            const cityLatest = {};
+            filteredData.forEach(row => {
+                const city = row.City_Name;
+                if (!cityLatest[city] || row.Year > cityLatest[city].Year) {
+                    cityLatest[city] = row;
+                }
+            });
+            return Object.values(cityLatest);
+        }
+
+        function calculateChange(field, type) {
+            const years = [...new Set(filteredData.map(d => d.Year))].sort();
+            if (years.length < 2) return null;
+            
+            const latestYear = years[years.length - 1];
+            const prevYear = years[years.length - 2];
+            
+            const latestData = filteredData.filter(d => d.Year === latestYear);
+            const prevData = filteredData.filter(d => d.Year === prevYear);
+            
+            if (latestData.length === 0 || prevData.length === 0) return null;
+            
+            let latestVal, prevVal;
+            
+            if (type === 'sum') {
+                latestVal = latestData.reduce((sum, d) => sum + (d[field] || 0), 0);
+                prevVal = prevData.reduce((sum, d) => sum + (d[field] || 0), 0);
+            } else {
+                latestVal = latestData.reduce((sum, d) => sum + (d[field] || 0), 0) / latestData.length;
+                prevVal = prevData.reduce((sum, d) => sum + (d[field] || 0), 0) / prevData.length;
+            }
+            
+            if (prevVal === 0) return null;
+            return ((latestVal - prevVal) / prevVal) * 100;
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        // ========================================
+        // CHART UPDATES
+        // ========================================
+        function updateCharts() {
+            updateLineChart();
+            updateBarChart();
+            updateRadarChart();
+            updateScatterChart();
+            updateBubbleChart();
+            updateDoughnutChart();
+            updateAreaChart();
+        }
+
+        function getChartColors() {
+            return {
+                cyan: 'rgba(0, 212, 255, 1)',
+                cyanLight: 'rgba(0, 212, 255, 0.2)',
+                purple: 'rgba(168, 85, 247, 1)',
+                purpleLight: 'rgba(168, 85, 247, 0.2)',
+                pink: 'rgba(236, 72, 153, 1)',
+                pinkLight: 'rgba(236, 72, 153, 0.2)',
+                green: 'rgba(16, 185, 129, 1)',
+                greenLight: 'rgba(16, 185, 129, 0.2)',
+                yellow: 'rgba(245, 158, 11, 1)',
+                yellowLight: 'rgba(245, 158, 11, 0.2)',
+                red: 'rgba(239, 68, 68, 1)',
+                redLight: 'rgba(239, 68, 68, 0.2)',
+                blue: 'rgba(59, 130, 246, 1)',
+                blueLight: 'rgba(59, 130, 246, 0.2)'
+            };
+        }
+
+        function getChartOptions(title = '') {
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: {
+                    duration: 750,
+                    easing: 'easeInOutQuart'
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            color: '#94a3b8',
+                            font: { family: 'JetBrains Mono', size: 11 },
+                            padding: 15,
+                            usePointStyle: true
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(26, 31, 46, 0.95)',
+                        titleColor: '#e2e8f0',
+                        bodyColor: '#94a3b8',
+                        borderColor: '#2d3748',
+                        borderWidth: 1,
+                        padding: 12,
+                        displayColors: true,
+                        titleFont: { family: 'Rajdhani', size: 14, weight: '600' },
+                        bodyFont: { family: 'JetBrains Mono', size: 12 }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(45, 55, 72, 0.5)', drawBorder: false },
+                        ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } }
+                    },
+                    y: {
+                        grid: { color: 'rgba(45, 55, 72, 0.5)', drawBorder: false },
+                        ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } }
+                    }
+                }
+            };
+        }
+
+        function updateLineChart() {
+            const ctx = document.getElementById('mainLineChart').getContext('2d');
+            const colors = getChartColors();
+            
+            // Group by year
+            const yearData = {};
+            filteredData.forEach(row => {
+                if (!yearData[row.Year]) {
+                    yearData[row.Year] = { iot: 0, ai: 0, count: 0 };
+                }
+                yearData[row.Year].iot += row.IoT_Devices || 0;
+                yearData[row.Year].ai += row.AI_Usage_Score || 0;
+                yearData[row.Year].count++;
+            });
+            
+            const years = Object.keys(yearData).sort();
+            const iotData = years.map(y => yearData[y].iot);
+            const aiData = years.map(y => yearData[y].ai / yearData[y].count);
+            
+            if (charts.lineChart) charts.lineChart.destroy();
+            
+            charts.lineChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: [
+                        {
+                            label: 'Total IoT Devices',
+                            data: iotData,
+                            borderColor: colors.cyan,
+                            backgroundColor: colors.cyanLight,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Avg AI Usage Score',
+                            data: aiData,
+                            borderColor: colors.purple,
+                            backgroundColor: colors.purpleLight,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    ...getChartOptions(),
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: colors.cyan, callback: v => formatNumber(v) }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: colors.purple }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBarChart() {
+            const ctx = document.getElementById('barChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const latestData = getLatestDataPerCity();
+            const cities = latestData.map(d => d.City_Name);
+            
+            let datasets;
+            if (currentMetricView === 'tech' || currentMetricView === 'all') {
+                datasets = [
+                    {
+                        label: 'AI Usage Score',
+                        data: latestData.map(d => d.AI_Usage_Score || 0),
+                        backgroundColor: colors.purpleLight,
+                        borderColor: colors.purple,
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Safety Score',
+                        data: latestData.map(d => d.Public_Safety_Satisfaction_Score || 0),
+                        backgroundColor: colors.greenLight,
+                        borderColor: colors.green,
+                        borderWidth: 2
+                    }
+                ];
+            } else if (currentMetricView === 'safety') {
+                datasets = [
+                    {
+                        label: 'Crime Rate',
+                        data: latestData.map(d => d.Crime_Rate || 0),
+                        backgroundColor: colors.redLight,
+                        borderColor: colors.red,
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Safety Score',
+                        data: latestData.map(d => d.Public_Safety_Satisfaction_Score || 0),
+                        backgroundColor: colors.greenLight,
+                        borderColor: colors.green,
+                        borderWidth: 2
+                    }
+                ];
+            } else {
+                datasets = [
+                    {
+                        label: 'AQI',
+                        data: latestData.map(d => d.AQI || 0),
+                        backgroundColor: colors.yellowLight,
+                        borderColor: colors.yellow,
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Green Cover %',
+                        data: latestData.map(d => d['Green_Cover_%'] || 0),
+                        backgroundColor: colors.greenLight,
+                        borderColor: colors.green,
+                        borderWidth: 2
+                    }
+                ];
+            }
+            
+            if (charts.barChart) charts.barChart.destroy();
+            
+            charts.barChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: cities, datasets },
+                options: {
+                    ...getChartOptions(),
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#64748b' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateRadarChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const latestData = getLatestDataPerCity();
+            
+            // Normalize values to 0-100 scale
+            const maxValues = {
+                AI_Usage_Score: 100,
+                IoT_Devices: Math.max(...latestData.map(d => d.IoT_Devices || 1)),
+                Public_Safety_Satisfaction_Score: 100,
+                'Green_Cover_%': 50,
+                AQI: 150 // Inverse - lower is better
+            };
+            
+            const labels = ['AI Usage', 'Tech Adoption', 'Safety Score', 'Green Cover', 'Air Quality'];
+            
+            // Select top 3 cities to show
+            const topCities = latestData.slice(0, 3);
+            const colorPalette = [colors.cyan, colors.purple, colors.pink];
+            
+            const datasets = topCities.map((city, i) => ({
+                label: city.City_Name,
+                data: [
+                    city.AI_Usage_Score || 0,
+                    ((city.IoT_Devices || 0) / maxValues.IoT_Devices) * 100,
+                    city.Public_Safety_Satisfaction_Score || 0,
+                    ((city['Green_Cover_%'] || 0) / maxValues['Green_Cover_%']) * 100,
+                    100 - ((city.AQI || 0) / maxValues.AQI) * 100
+                ],
+                borderColor: colorPalette[i],
+                backgroundColor: colorPalette[i].replace('1)', '0.1)'),
+                pointBackgroundColor: colorPalette[i],
+                pointBorderColor: '#fff',
+                pointHoverBackgroundColor: '#fff',
+                pointHoverBorderColor: colorPalette[i]
+            }));
+            
+            if (charts.radarChart) charts.radarChart.destroy();
+            
+            charts.radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: '#94a3b8', font: { size: 10 } }
+                        }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(45, 55, 72, 0.5)' },
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            pointLabels: { color: '#94a3b8', font: { size: 10 } },
+                            ticks: { display: false },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateScatterChart() {
+            const ctx = document.getElementById('scatterChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const latestData = getLatestDataPerCity();
+            
+            const scatterData = latestData.map(d => ({
+                x: d.AI_Usage_Score || 0,
+                y: d.Public_Safety_Satisfaction_Score || 0,
+                city: d.City_Name
+            }));
+            
+            if (charts.scatterChart) charts.scatterChart.destroy();
+            
+            charts.scatterChart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Cities',
+                        data: scatterData,
+                        backgroundColor: colors.cyanLight,
+                        borderColor: colors.cyan,
+                        borderWidth: 2,
+                        pointRadius: 8,
+                        pointHoverRadius: 12
+                    }]
+                },
+                options: {
+                    ...getChartOptions(),
+                    plugins: {
+                        ...getChartOptions().plugins,
+                        tooltip: {
+                            ...getChartOptions().plugins.tooltip,
+                            callbacks: {
+                                label: (ctx) => {
+                                    const point = ctx.raw;
+                                    return `${point.city}: AI ${point.x}, Safety ${point.y}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'AI Usage Score', color: '#94a3b8' },
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Safety Score', color: '#94a3b8' },
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBubbleChart() {
+            const ctx = document.getElementById('bubbleChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const latestData = getLatestDataPerCity();
+            
+            const bubbleData = latestData.map(d => ({
+                x: d.AQI || 0,
+                y: d['Green_Cover_%'] || 0,
+                r: Math.max(5, (d.IoT_Devices || 0) / 20000),
+                city: d.City_Name
+            }));
+            
+            // Color by AQI (good/ok/bad)
+            const bgColors = bubbleData.map(d => 
+                d.x < 50 ? colors.greenLight :
+                d.x < 100 ? colors.yellowLight : colors.redLight
+            );
+            const borderColors = bubbleData.map(d => 
+                d.x < 50 ? colors.green :
+                d.x < 100 ? colors.yellow : colors.red
+            );
+            
+            if (charts.bubbleChart) charts.bubbleChart.destroy();
+            
+            charts.bubbleChart = new Chart(ctx, {
+                type: 'bubble',
+                data: {
+                    datasets: [{
+                        label: 'Cities',
+                        data: bubbleData,
+                        backgroundColor: bgColors,
+                        borderColor: borderColors,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    ...getChartOptions(),
+                    plugins: {
+                        ...getChartOptions().plugins,
+                        tooltip: {
+                            ...getChartOptions().plugins.tooltip,
+                            callbacks: {
+                                label: (ctx) => {
+                                    const point = ctx.raw;
+                                    return `${point.city}: AQI ${point.x}, Green ${point.y}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Air Quality Index', color: '#94a3b8' },
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Green Cover %', color: '#94a3b8' },
+                            grid: { color: 'rgba(45, 55, 72, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateDoughnutChart() {
+            const ctx = document.getElementById('doughnutChart').getContext('2d');
+            const colors = getChartColors();
+            
+            const latestData = getLatestDataPerCity();
+            
+            // Count policy statuses
+            const statusCounts = {};
+            latestData.forEach(d => {
+                const status = d.Smart_Policy_Status || 'Unknown';
+                statusCounts[status] = (statusCounts[status] || 0) + 1;
+            });
+            
+            const labels = Object.keys(statusCounts);
+            const data = Object.values(statusCounts);
+            
+            const bgColors = labels.map(l => 
+                l === 'Active' ? colors.greenLight :
+                l === 'Pending' ? colors.yellowLight :
+                colors.redLight
+            );
+            const borderColors = labels.map(l => 
+                l === 'Active' ? colors.green :
+                l === 'Pending' ? colors.yellow :
+                colors.red
+            );
+            
+            if (charts.doughnutChart) charts.doughnutChart.destroy();
+            
+            charts.doughnutChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels,
+                    datasets: [{
+                        data,
+                        backgroundColor: bgColors,
+                        borderColor: borderColors,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#94a3b8', font: { size: 11 }, padding: 15 }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+
+        function updateAreaChart() {
+            const ctx = document.getElementById('areaChart').getContext('2d');
+            const colors = getChartColors();
+            
+            // Group by year
+            const yearData = {};
+            filteredData.forEach(row => {
+                if (!yearData[row.Year]) {
+                    yearData[row.Year] = { aqi: 0, green: 0, count: 0 };
+                }
+                yearData[row.Year].aqi += row.AQI || 0;
+                yearData[row.Year].green += row['Green_Cover_%'] || 0;
+                yearData[row.Year].count++;
+            });
+            
+            const years = Object.keys(yearData).sort();
+            const aqiData = years.map(y => yearData[y].aqi / yearData[y].count);
+            const greenData = years.map(y => yearData[y].green / yearData[y].count);
+            
+            if (charts.areaChart) charts.areaChart.destroy();
+            
+            charts.areaChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: [
+                        {
+                            label: 'Avg AQI',
+                            data: aqiData,
+                            borderColor: colors.yellow,
+                            backgroundColor: colors.yellowLight,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Avg Green Cover %',
+                            data: greenData,
+                            borderColor: colors.green,
+                            backgroundColor: colors.greenLight,
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: getChartOptions()
+            });
+        }
+
+        // ========================================
+        // TABLE UPDATES
+        // ========================================
+        function updateTable() {
+            const tableHead = document.getElementById('tableHead');
+            const tableBody = document.getElementById('tableBody');
+            
+            if (filteredData.length === 0) {
+                tableHead.innerHTML = '<th>No Data</th>';
+                tableBody.innerHTML = '<tr><td style="text-align: center; padding: 40px; color: var(--text-muted);">No data matches current filters</td></tr>';
+                return;
+            }
+            
+            // Get columns from first row
+            const columns = Object.keys(filteredData[0]);
+            
+            // Build header
+            tableHead.innerHTML = columns.map(col => {
+                const sortClass = col === sortColumn ? 
+                    (sortDirection === 'asc' ? 'sorted-asc' : 'sorted-desc') : '';
+                const displayName = col.replace(/_/g, ' ').replace('%', '');
+                return `<th class="${sortClass}" onclick="sortTable('${col}')">${displayName}</th>`;
+            }).join('');
+            
+            // Build body
+            tableBody.innerHTML = filteredData.map(row => {
+                const cells = columns.map(col => {
+                    let value = row[col];
+                    let className = '';
+                    
+                    // Apply conditional formatting
+                    if (col === 'AQI') {
+                        className = value < 50 ? 'status-good' : value < 100 ? 'status-ok' : 'status-bad';
+                    } else if (col === 'Crime_Rate') {
+                        className = value < 20 ? 'status-good' : value < 40 ? 'status-ok' : 'status-bad';
+                    } else if (col === 'Emergency_Response_Time') {
+                        className = value < 5 ? 'status-good' : value < 8 ? 'status-ok' : 'status-bad';
+                        value = value.toFixed(1) + ' min';
+                    } else if (col === 'Public_Safety_Satisfaction_Score') {
+                        className = value > 80 ? 'status-good' : value > 60 ? 'status-ok' : 'status-bad';
+                    } else if (col === 'Smart_Policy_Status') {
+                        const badgeClass = value === 'Active' ? 'active' : 
+                                          value === 'Pending' ? 'pending' : 'inactive';
+                        return `<td><span class="status-badge ${badgeClass}">${value}</span></td>`;
+                    } else if (col === 'IoT_Devices') {
+                        value = formatNumber(value);
+                    } else if (col === 'Green_Cover_%') {
+                        value = value.toFixed(1) + '%';
+                    } else if (typeof value === 'number' && !Number.isInteger(value)) {
+                        value = value.toFixed(1);
+                    }
+                    
+                    return `<td class="${className}">${value}</td>`;
+                }).join('');
+                
+                return `<tr>${cells}</tr>`;
+            }).join('');
+        }
+
+        function sortTable(column) {
+            if (sortColumn === column) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = column;
+                sortDirection = 'asc';
+            }
+            document.getElementById('sortFilter').value = column;
+            applyFilters();
+        }
+
+        function filterTable() {
+            const searchTerm = document.getElementById('tableSearch').value.toLowerCase();
+            const rows = document.querySelectorAll('#tableBody tr');
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        }
+
+        // ========================================
+        // STATUS BAR
+        // ========================================
+        function updateStatusBar() {
+            document.getElementById('recordCount').textContent = filteredData.length;
+            document.getElementById('cityCount').textContent = 
+                [...new Set(filteredData.map(d => d.City_Name))].length;
+            
+            if (filteredData.length > 0) {
+                const years = filteredData.map(d => d.Year);
+                document.getElementById('yearRange').textContent = 
+                    `${Math.min(...years)} - ${Math.max(...years)}`;
+            } else {
+                document.getElementById('yearRange').textContent = '-';
+            }
+            
+            document.getElementById('lastUpdated').textContent = 
+                new Date().toLocaleTimeString();
+        }
+
+        // ========================================
+        // EXPORT FUNCTIONS
+        // ========================================
+        function exportCSV() {
+            if (filteredData.length === 0) {
+                showToast('No data to export', 'error');
+                return;
+            }
+            
+            const headers = Object.keys(filteredData[0]);
+            const csvContent = [
+                headers.join(','),
+                ...filteredData.map(row => 
+                    headers.map(h => {
+                        let val = row[h];
+                        if (typeof val === 'string' && val.includes(',')) {
+                            val = `"${val}"`;
+                        }
+                        return val;
+                    }).join(',')
+                )
+            ].join('\n');
+            
+            downloadFile(csvContent, 'smart_city_data.csv', 'text/csv');
+            showToast('CSV exported successfully!', 'success');
+        }
+
+        function exportJSON() {
+            if (filteredData.length === 0) {
+                showToast('No data to export', 'error');
+                return;
+            }
+            
+            const jsonContent = JSON.stringify(filteredData, null, 2);
+            downloadFile(jsonContent, 'smart_city_data.json', 'application/json');
+            showToast('JSON exported successfully!', 'success');
+        }
+
+        function exportChartImage(chartId) {
+            const canvas = document.getElementById(chartId);
+            if (!canvas) {
+                showToast('Chart not found', 'error');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.download = `${chartId}_chart.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Chart image downloaded!', 'success');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function printDashboard() {
+            window.print();
+        }
+
+        // ========================================
+        // UI HELPERS
+        // ========================================
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('active');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
+            
+            toast.innerHTML = `
+                <span class="toast-icon">${icon}</span>
+                <span class="toast-message">${message}</span>
+                <button class="toast-close" onclick="this.parentElement.remove()">✕</button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('sidebar').classList.toggle('mobile-open');
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function toggleChartType(chartId) {
+            // Simple toggle between line and bar for demonstration
+            const chart = charts.lineChart;
+            if (chart) {
+                chart.config.type = chart.config.type === 'line' ? 'bar' : 'line';
+                chart.update();
+            }
+        }
+    </script>
+</body>
+</html>
